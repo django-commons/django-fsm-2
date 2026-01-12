@@ -10,6 +10,12 @@ import typing
 from functools import partialmethod
 from functools import wraps
 
+try:
+    from typing import override
+except ImportError:  # pragma: no cover
+    # Py<3.12
+    from typing_extensions import override
+
 from django import VERSION as DJANGO_VERSION
 from django.apps import apps as django_apps
 from django.db import models
@@ -18,6 +24,8 @@ from django.db.models import QuerySet
 from django.db.models.query_utils import DeferredAttribute
 from django.db.models.signals import class_prepared
 from django.dispatch import receiver
+from django.utils.inspect import func_accepts_kwargs
+from django.utils.inspect import func_supports_parameter
 
 from .exceptions import ConcurrentTransition
 from .exceptions import InvalidResultState
@@ -25,6 +33,8 @@ from .exceptions import InvalidTransition
 from .exceptions import NoTransition
 from .exceptions import TransitionConditionsUnmet
 from .exceptions import TransitionNotAllowed
+from .log import FSMLogDescriptor
+from .log import track
 from .signals import post_transition
 from .signals import pre_transition
 
@@ -70,12 +80,6 @@ else:
     ForeignKey = models.ForeignKey
     Self = typing.Any
 
-try:
-    from typing import override
-except ImportError:  # pragma: no cover
-    # Py<3.12
-    from typing_extensions import override
-
 __all__ = [
     "GET_STATE",
     "RETURN_VALUE",
@@ -92,6 +96,7 @@ __all__ = [
     "TransitionNotAllowed",
     "can_proceed",
     "has_transition_perm",
+    "track",
     "transition",
 ]
 
@@ -748,11 +753,25 @@ def transition(
                 custom,
             )
 
+        # `by` and `description` are recorded for transition tracking, and still
+        # passed to the method when its signature accepts them.
+        accepts_kwargs = func_accepts_kwargs(func)
+        log_attr_names = ("by", "description")
+        passed_log_attrs = {
+            name for name in log_attr_names if accepts_kwargs or func_supports_parameter(func, name)
+        }
+
         @wraps(func)
         def _change_state(
             instance: _FSMModel, *args: typing.Any, **kwargs: typing.Any
         ) -> typing.Any:
             assert isinstance(fsm_meta.field, FSMFieldMixin)
+            log_attrs = {name: kwargs[name] for name in log_attr_names if name in kwargs}
+            for name in log_attrs.keys() - passed_log_attrs:
+                del kwargs[name]
+            if log_attrs:
+                with FSMLogDescriptor(instance, log_attrs):
+                    return fsm_meta.field.change_state(instance, method, *args, **kwargs)
             return fsm_meta.field.change_state(instance, method, *args, **kwargs)
 
         if not wrapper_installed:

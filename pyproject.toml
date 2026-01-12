@@ -104,6 +104,7 @@ extend-ignore = [
 ]
 fixable = [
     "I",  # isort
+    "RUF022",
     "RUF100",  # Unused `noqa` directive
     "E501",
 ]
@@ -157,8 +158,5 @@ no_implicit_reexport = true
 warn_return_any = true
 
 [[tool.mypy.overrides]]
-module = [
-    "tests.*",
-    "django_fsm.tests.*"
-]
+module = ["tests.*"]
 disallow_untyped_defs = false

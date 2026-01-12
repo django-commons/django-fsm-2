@@ -4,6 +4,11 @@ Changelog
 Unreleased
 ~~~~~~~~~~
 
+- Add built-in transition tracking: ``@django_fsm.track(log_model=..., relation_field=...)``
+  writes a ``TransitionLogBase`` row (transition, source/target state, ``by``, ``description``)
+  after each transition, and ``FSMTransitionInlineMixin`` shows them in the admin. Any
+  transition now accepts ``by`` and ``description`` keyword arguments for the log, and passes
+  them to the method only when its signature accepts them
 - Fix ``FSMAdminMixin`` running a transition body twice when it raised ``TypeError`` (and
   dropping ``by`` on the retry): ``by=request.user`` is now passed only when the transition
   accepts ``by`` or ``**kwargs``. **Behavior change:** a decorator that wraps a transition
@@ -48,7 +53,6 @@ django-fsm-2 4.3.0 2026-10-28
   ``generate_dot`` as overridable methods) for colorizing and customizing the
   exported GraphViz diagram (#154)
 - Add python 3.15 support
-
 
 django-fsm-2 4.2.4 2026-03-16
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
