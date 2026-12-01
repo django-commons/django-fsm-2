@@ -16,6 +16,8 @@ Unreleased
   operation, so receivers piled up and every ``class_prepared`` called all of them, making
   ``migrate`` on an empty database slow down quadratically. Transitions are now collected by a
   single module-level receiver
+- Fix ``FSMKeyField`` raising ``KeyError`` instead of loading the value when the state
+  field is deferred (e.g. via ``.only()``/``.defer()``)
 
 
 django-fsm-2 4.3.0 2026-10-28
