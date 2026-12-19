@@ -16,6 +16,8 @@ Unreleased
   operation, so receivers piled up and every ``class_prepared`` called all of them, making
   ``migrate`` on an empty database slow down quadratically. Transitions are now collected by a
   single module-level receiver
+- Fix ``graph_transitions`` not marking the initial state when the field has ``choices`` (the
+  node label was compared to the default value) or a falsy default such as ``0``
 
 
 django-fsm-2 4.3.0 2026-10-28

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import typing
@@ -10,14 +11,33 @@ import graphviz
 import pytest
 from django.core.exceptions import FieldDoesNotExist
 from django.core.management import call_command
+from django.db import models
 from django.test import TestCase
 
+import django_fsm as fsm
 from django_fsm.management.commands.graph_transitions import Command
 from tests.testapp.choices import BlogPostState
 from tests.testapp.models import Application
 from tests.testapp.models import BlogPost
 from tests.testapp.tests.test_model_create_with_generic import Task
 from tests.testapp.tests.test_model_create_with_generic import TaskState
+
+
+class GraphQuirks(models.Model):
+    state = fsm.FSMField(default="new")
+
+    @fsm.transition(field=state, source="new", target='say "ok"')
+    def speak(self) -> None:
+        pass
+
+    # Method names sort "y" before "x", the reverse of the state names.
+    @fsm.transition(field=state, source=fsm.ANY_STATE, target="y")
+    def a_to_y(self) -> None:
+        pass
+
+    @fsm.transition(field=state, source=fsm.ANY_STATE, target="x")
+    def b_to_x(self) -> None:
+        pass
 
 
 class GraphTransitionsCommandTest(TestCase):
@@ -113,6 +133,37 @@ class GraphTransitionsCommandTest(TestCase):
 
         with pytest.raises(LookupError):
             self._call_command("testapp.MultiStateApplication.id")
+
+    def test_initial_state_with_choices(self):
+        # The node label is the choice's display text, not the default value.
+        output = self._call_command("testapp.Task")
+
+        assert '"testapp.task.state._initial" -> "testapp.task.state.NEW"' in output
+
+    def test_initial_state_with_falsy_default(self):
+        output = self._call_command("testapp.BlogPost")
+
+        assert '"testapp.blog_post.state._initial" -> "testapp.blog_post.state.0"' in output
+
+    def test_any_state_targets_reach_each_other(self):
+        output = self._call_command("testapp.GraphQuirks")
+
+        assert (
+            '"testapp.graph_quirks.state.x" -> "testapp.graph_quirks.state.y" [label=a_to_y]'
+            in output
+        )
+        assert (
+            '"testapp.graph_quirks.state.y" -> "testapp.graph_quirks.state.x" [label=b_to_x]'
+            in output
+        )
+
+    def test_double_quotes_produce_valid_dot(self):
+        output = self._call_command("testapp.GraphQuirks")
+
+        # Graphviz parses the output back, so a stray quote would fail here.
+        rendered = json.loads(graphviz.Source(output).pipe(format="json", encoding="utf-8"))
+        labels = {node["label"] for node in rendered["objects"] if "label" in node}
+        assert 'say "ok"' in labels
 
     def test_output_contains_subgraph_label(self):  # noqa: PLR0915
         output = self._call_command("testapp.Application")

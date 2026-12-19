@@ -192,7 +192,7 @@ class Command(BaseCommand):
                 node_attrs = {"shape": "circle", **self.get_state_node_attrs(field, state, label)}
                 subgraph.node(name, label=label, **node_attrs)
                 # Adding initial state notation
-                if field.default and label == field.default:
+                if field.has_default() and state == field.get_default():
                     initial_name = self.node_name(field, "_initial")
                     subgraph.node(name=initial_name, label="", shape="point")
                     subgraph.edge(tail_name=initial_name, head_name=name)
