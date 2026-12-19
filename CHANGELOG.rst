@@ -20,6 +20,8 @@ Unreleased
   node label was compared to the default value) or a falsy default such as ``0``
 - Document the transition lifecycle (the target state is applied after the method body returns)
   and that calling a transition method directly never checks permissions
+- Fix ``FSMKeyField`` raising ``KeyError`` instead of loading the value when the state
+  field is deferred (e.g. via ``.only()``/``.defer()``)
 
 
 django-fsm-2 4.3.0 2026-10-28
