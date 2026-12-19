@@ -133,6 +133,31 @@ def publish_view(request, post_id, **kwargs):
     return redirect("/")
 ```
 
+### Transition lifecycle
+
+Calling a transition method runs these steps in order:
+
+1. Check the current state against `source` and evaluate `conditions`.
+   Raises `TransitionNotAllowed` (no signal is sent, the method is not called).
+2. Send `pre_transition`.
+3. Run the method body. **Inside the body, the field still holds the source
+   state.**
+4. Apply the target state. `RETURN_VALUE` and `GET_STATE` are resolved at this
+   point, so they can use the method's return value and arguments.
+5. Send `post_transition`.
+
+If the method raises, the state is left unchanged, or set to `on_error` when
+one is declared (`post_transition` is then sent with an `exception` argument),
+and the exception is re-raised. Only the in-memory state is handled: database
+writes or other side effects made in the method body are not undone. Wrap the
+transition and `save()` in `transaction.atomic()` when they must roll back
+together.
+
+> [!NOTE]
+> django-fsm 5.x, published upstream in late 2026, applies ordinary and
+> `GET_STATE` targets *before* the method body runs. django-fsm-2 keeps the
+> original behavior described above.
+
 ### Preconditions (conditions)
 
 Use `conditions` to restrict transitions. Each function receives the
@@ -305,7 +330,9 @@ def remove(self, **kwargs):
     pass
 ```
 
-Check permission with `has_transition_perm`:
+Permissions are never checked when the transition method is called: calling
+`post.publish()` directly succeeds for any user. Check them yourself before
+calling the method, with `has_transition_perm`:
 
 ```python
 import django_fsm as fsm
