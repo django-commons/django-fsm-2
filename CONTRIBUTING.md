@@ -151,7 +151,7 @@ uv run prek run --all-files
 We use mypy for type checking:
 
 ```bash
-uv run mypy django_fsm
+uv run --with "django-stubs[compatible-mypy]" mypy django_fsm
 ```
 
 ## Pull Request Guidelines

@@ -659,6 +659,106 @@ INSTALLED_APPS = (
 )
 ```
 
+## Transition tracking
+
+Decorate a model with `@fsm.track(...)` to write a log row for every
+transition it goes through. You provide the log model: a concrete subclass of
+`django_fsm.models.TransitionLogBase`, which supplies these fields:
+
+- `transition` The transition method name.
+- `state_field` The name of the FSM field that changed.
+- `source_state` / `state` The source and target states.
+- `by` The user who triggered the transition (nullable FK to `AUTH_USER_MODEL`).
+- `description` Free text (nullable).
+- `timestamp` When the row was written.
+
+`relation_field` names the field on the log model that points to the tracked
+instance. It can be a `ForeignKey`, for one log table per model:
+
+```python
+import django_fsm as fsm
+from django.db import models
+from django_fsm.models import TransitionLogBase
+
+
+class BlogPostLog(TransitionLogBase):
+    post = models.ForeignKey("BlogPost", on_delete=models.CASCADE, related_name="transition_logs")
+
+
+@fsm.track(log_model=BlogPostLog, relation_field="post")
+class BlogPost(models.Model):
+    state = fsm.FSMField(default="new")
+
+    @fsm.transition(field=state, source="new", target="published")
+    def publish(self):
+        pass
+```
+
+Or a `GenericForeignKey`, for one log table shared by several models:
+
+```python
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
+
+
+class StateLog(TransitionLogBase):
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.TextField()  # TextField fits integer, char and UUID primary keys
+    content_object = GenericForeignKey("content_type", "object_id")
+
+
+@fsm.track(log_model=StateLog, relation_field="content_object")
+class Article(models.Model):
+    state = fsm.FSMField(default="new")
+```
+
+### Recording who and why
+
+Pass `by` and `description` when calling a transition to store them on the
+log row:
+
+```python
+post.publish(by=request.user, description="Approved by the editorial team")
+```
+
+They are accepted by every transition, whether or not the method declares
+them. They are passed on to the method only when its signature has a `by` or
+`description` parameter, or `**kwargs`. `FSMAdminMixin` passes
+`by=request.user` automatically, and a transition form with a `description`
+field fills in `description`.
+
+### Notes
+
+- The log row is written from a `post_transition` receiver, after the method
+  body has run and the state was changed, and on the same database as the
+  instance. The instance itself is not saved for you.
+- Nothing is logged while the instance has no primary key (not saved yet).
+- `FSMKeyField` states are stored as the primary key of the related object.
+- `track` cannot be applied to abstract models.
+
+### Admin
+
+`django_fsm.admin.FSMTransitionInlineMixin` shows the log rows read-only,
+newest first:
+
+```python
+from django.contrib import admin
+from django_fsm.admin import FSMAdminMixin, FSMTransitionInlineMixin
+
+
+class BlogPostLogInline(FSMTransitionInlineMixin):
+    model = BlogPostLog
+
+
+@admin.register(BlogPost)
+class BlogPostAdmin(FSMAdminMixin, admin.ModelAdmin):
+    fsm_fields = ["state"]
+    inlines = [BlogPostLogInline]
+```
+
+For a `GenericForeignKey` log model, combine it with
+`django.contrib.contenttypes.admin.GenericTabularInline` instead.
+
 ## Drawing transitions
 
 Render a graphical overview of your model transitions.
@@ -728,8 +828,9 @@ class Command(BaseCommand):
 
 ## Extensions
 
-Transition logging support could be achieved with help of django-fsm-log
-package : <https://github.com/gizmag/django-fsm-log>
+Transition logging is built in, see [Transition tracking](#transition-tracking).
+[django-fsm-log](https://github.com/gizmag/django-fsm-log) keeps working, and can
+run alongside `track` on the same model while you migrate.
 
 ## Contributing
 
