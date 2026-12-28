@@ -4,6 +4,11 @@ Changelog
 Unreleased
 ~~~~~~~~~~
 
+- Fix ``ConcurrentTransitionMixin`` loading deferred state fields on instantiation, which cost an
+  extra query per instance when using ``.only()``/``.defer()`` and made
+  ``refresh_from_db(fields=[...])`` overwrite an unsaved state change. Deferred state fields are
+  now tracked once they are loaded, and a partial refresh only resets the tracked state of the
+  fields it reloads
 - Fix ``FSMAdminMixin`` running a transition body twice when it raised ``TypeError`` (and
   dropping ``by`` on the retry): ``by=request.user`` is now passed only when the transition
   accepts ``by`` or ``**kwargs``. **Behavior change:** a decorator that wraps a transition

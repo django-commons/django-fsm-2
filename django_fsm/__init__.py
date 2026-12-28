@@ -618,6 +618,7 @@ class ConcurrentTransitionMixin(FSMModelMixin):
     @override
     def __init__(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         super().__init__(*args, **kwargs)
+        self.__initial_states: dict[str, typing.Any] = {}
         self._update_initial_state()
 
     @property
@@ -642,7 +643,11 @@ class ConcurrentTransitionMixin(FSMModelMixin):
         filter_on = filter(lambda field: field.model == base_qs.model, self.state_fields)
 
         # state filter will be used to narrow down the standard filter checking only PK
-        state_filter = {field.attname: self.__initial_states[field.attname] for field in filter_on}
+        state_filter = {
+            field.attname: self.__initial_states[field.attname]
+            for field in filter_on
+            if field.attname in self.__initial_states
+        }
 
         # Django 6.0+ added returning_fields parameter to _do_update
         if DJANGO_VERSION >= (6, 0):
@@ -681,15 +686,24 @@ class ConcurrentTransitionMixin(FSMModelMixin):
 
         return updated
 
-    def _update_initial_state(self) -> None:
-        self.__initial_states = {
-            field.attname: field.value_from_object(self) for field in self.state_fields
-        }
+    def _update_initial_state(self, fields: typing.Iterable[str] | None = None) -> None:
+        # Deferred state fields are skipped so that instantiating the model does not
+        # trigger an extra query per instance. They get their baseline once loaded,
+        # through refresh_from_db().
+        deferred = self.get_deferred_fields()
+        refreshed = None if fields is None else set(fields)
+        for field in self.state_fields:
+            if field.attname in deferred:
+                continue
+            if refreshed is not None and not {field.name, field.attname} & refreshed:
+                continue
+            self.__initial_states[field.attname] = field.value_from_object(self)
 
     @override
     def refresh_from_db(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         super().refresh_from_db(*args, **kwargs)
-        self._update_initial_state()
+        fields = kwargs["fields"] if "fields" in kwargs else (args[1] if len(args) > 1 else None)
+        self._update_initial_state(fields)
 
     @override
     def save(self, *args: typing.Any, **kwargs: typing.Any) -> None:
