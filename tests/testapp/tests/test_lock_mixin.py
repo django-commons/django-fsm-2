@@ -115,3 +115,39 @@ class TestLockMixin(TestCase):
         stale_post.refresh_from_db()
         stale_post.remove()
         stale_post.save()
+
+    def test_partial_refresh_keeps_unsaved_state_change_saveable(self):
+        post = LockedBlogPost.objects.create(text="before")
+        LockedBlogPost.objects.filter(pk=post.pk).update(text="after")
+
+        post.publish()
+        post.refresh_from_db(fields=["text"])
+        assert post.text == "after"
+        assert post.state == ApplicationState.PUBLISHED
+
+        # the state was not reloaded, so the stored baseline must still be
+        # the value the row had when it was fetched
+        post.save()
+
+        post.refresh_from_db()
+        assert post.state == ApplicationState.PUBLISHED
+
+    def test_deferred_state_field_is_not_loaded_on_instantiation(self):
+        post = LockedBlogPost.objects.create(text="deferred")
+
+        with self.assertNumQueries(1):
+            post = LockedBlogPost.objects.only("id", "text").get(pk=post.pk)
+
+        assert "state" in post.get_deferred_fields()
+
+    def test_deferred_state_field_is_still_protected_once_loaded(self):
+        saved_post = LockedBlogPost.objects.create()
+        stale_post = LockedBlogPost.objects.only("id", "text").get(pk=saved_post.pk)
+        assert stale_post.state == ApplicationState.NEW
+
+        saved_post.publish()
+        saved_post.save()
+
+        stale_post.publish()
+        with pytest.raises(fsm.ConcurrentTransition):
+            stale_post.save()
