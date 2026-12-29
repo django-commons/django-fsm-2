@@ -330,7 +330,9 @@ class FSMFieldDescriptor:
 
     def __set__(self, instance: _FSMModel, value: _StateValue) -> None:
         if self.field.protected and self.field.name in instance.__dict__:
-            raise AttributeError(f"Direct {self.field.name} modification is not allowed")
+            if instance.__dict__[self.field.name] != value:
+                raise AttributeError(f"Direct {self.field.name} modification is not allowed")
+            return
 
         # Update state
         self.field.set_proxy(instance, value)
