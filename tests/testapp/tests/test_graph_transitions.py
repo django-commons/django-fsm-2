@@ -40,6 +40,22 @@ class GraphQuirks(models.Model):
         pass
 
 
+class ErrorStates(models.Model):
+    state = fsm.FSMIntegerField(default=1)
+
+    @fsm.transition(field=state, source=1, target=2, on_error=0)
+    def start(self) -> None:
+        pass
+
+    @fsm.transition(field=state, source=fsm.ANY_STATE, target=1, on_error=3)
+    def restart(self) -> None:
+        pass
+
+    @fsm.transition(field=state, source=fsm.ANY_OTHER_STATE, target=2, on_error=4)
+    def finish(self) -> None:
+        pass
+
+
 class GraphTransitionsCommandTest(TestCase):
     MODELS_TO_TEST = [
         "testapp.Application",
@@ -156,6 +172,23 @@ class GraphTransitionsCommandTest(TestCase):
             '"testapp.graph_quirks.state.y" -> "testapp.graph_quirks.state.x" [label=b_to_x]'
             in output
         )
+
+    def test_zero_is_a_valid_error_state(self):
+        output = self._call_command("testapp.ErrorStates")
+        field = "testapp.error_states.state"
+
+        assert f'"{field}.1" -> "{field}.0" [style=dotted]' in output
+
+    def test_wildcard_errors_use_the_same_sources_as_the_transition(self):
+        output = self._call_command("testapp.ErrorStates")
+        field = "testapp.error_states.state"
+
+        assert f'"{field}.*"' not in output
+        assert f'"{field}.+"' not in output
+        assert f'"{field}.1" -> "{field}.3" [style=dotted]' in output
+        assert f'"{field}.2" -> "{field}.3" [style=dotted]' in output
+        assert f'"{field}.1" -> "{field}.4" [style=dotted]' in output
+        assert f'"{field}.2" -> "{field}.4" [style=dotted]' not in output
 
     def test_double_quotes_produce_valid_dot(self):
         output = self._call_command("testapp.GraphQuirks")

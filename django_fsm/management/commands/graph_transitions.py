@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import typing
-from itertools import chain
 
 import graphviz
 from django.apps import apps
@@ -89,8 +88,8 @@ class Command(BaseCommand):
             sources: set[tuple[str, fsm._StateValue, str]] = set()
             targets: set[tuple[str, fsm._StateValue, str]] = set()
             edges: set[tuple[str, str, tuple[tuple[str, str], ...]]] = set()
-            any_targets: set[tuple[fsm._StateValue, fsm.Transition]] = set()
-            any_except_targets: set[tuple[fsm._StateValue, fsm.Transition]] = set()
+            wildcard_targets: set[tuple[fsm._StateValue, fsm.Transition]] = set()
+            error_edges: list[tuple[str, str, fsm.Transition]] = []
 
             # dump nodes and edges
             for transition in field.get_all_transitions(model):
@@ -112,7 +111,7 @@ class Command(BaseCommand):
                 )
 
                 for source, source_name in source_name_pair:
-                    if transition.on_error:
+                    if transition.on_error is not None:
                         on_error_name = self.node_name(field, transition.on_error)
                         targets.add(
                             (
@@ -121,19 +120,11 @@ class Command(BaseCommand):
                                 self.node_label(field, transition.on_error),
                             )
                         )
-                        on_error_attrs = {
-                            "style": "dotted",
-                            **self.get_transition_edge_attrs(transition),
-                        }
-                        edges.add(
-                            (source_name, on_error_name, tuple(sorted(on_error_attrs.items())))
-                        )
+                        error_edges.append((source_name, on_error_name, transition))
 
                     for target in _targets:
-                        if transition.source == fsm.ANY_STATE:
-                            any_targets.add((target, transition))
-                        elif transition.source == fsm.ANY_OTHER_STATE:
-                            any_except_targets.add((target, transition))
+                        if transition.source in (fsm.ANY_STATE, fsm.ANY_OTHER_STATE):
+                            wildcard_targets.add((target, transition))
                         else:
                             target_name = self.node_name(field, target)
                             sources.add((source_name, source, self.node_label(field, source)))
@@ -145,15 +136,15 @@ class Command(BaseCommand):
                             edges.add((source_name, target_name, tuple(sorted(edge_attrs.items()))))
 
             targets.update(
-                {
-                    (self.node_name(field, target), target, self.node_label(field, target))
-                    for target, _transition in chain(any_targets, any_except_targets)
-                }
+                (self.node_name(field, target), target, self.node_label(field, target))
+                for target, _transition in wildcard_targets
             )
-            for target, transition in any_targets:
+            all_nodes = sources | targets
+            for target, transition in wildcard_targets:
                 target_name = self.node_name(field, target)
-                all_nodes = sources | targets
                 for source_name, source_state, label in all_nodes:
+                    if transition.source == fsm.ANY_OTHER_STATE and source_state == target:
+                        continue
                     sources.add((source_name, source_state, label))
                     edge_attrs = {
                         "label": transition.name,
@@ -161,17 +152,18 @@ class Command(BaseCommand):
                     }
                     edges.add((source_name, target_name, tuple(sorted(edge_attrs.items()))))
 
-            for target, transition in any_except_targets:
-                target_name = self.node_name(field, target)
-                all_nodes = sources | targets
-                all_nodes.remove((target_name, target, self.node_label(field, target)))
-                for source_name, source_state, label in all_nodes:
-                    sources.add((source_name, source_state, label))
-                    edge_attrs = {
-                        "label": transition.name,
-                        **self.get_transition_edge_attrs(transition),
-                    }
-                    edges.add((source_name, target_name, tuple(sorted(edge_attrs.items()))))
+            # Expand wildcard sources only once all states are known. For "+", the
+            # excluded state is the normal target, even when drawing the error edge.
+            for source_name, on_error_name, transition in error_edges:
+                on_error_attrs = {"style": "dotted", **self.get_transition_edge_attrs(transition)}
+                attrs = tuple(sorted(on_error_attrs.items()))
+                if transition.source in (fsm.ANY_STATE, fsm.ANY_OTHER_STATE):
+                    for name, state, _ in all_nodes:
+                        if transition.source == fsm.ANY_OTHER_STATE and state == transition.target:
+                            continue
+                        edges.add((name, on_error_name, attrs))
+                else:
+                    edges.add((source_name, on_error_name, attrs))
 
             # construct subgraph
             opts = field.model._meta
