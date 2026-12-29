@@ -57,6 +57,21 @@ class TestDirectAccessModels(TestCase):
         with pytest.raises(AttributeError):
             RefreshableModel().status = "change"
 
+    def test_refresh_from_db_keeps_other_instances_protected(self):
+        instance = RefreshableModel.objects.create()
+        other = RefreshableModel.objects.create()
+
+        # NOTE: This simulates another thread that runs while the row is loaded
+        class OtherThreadQuerySet(models.QuerySet[RefreshableModel]):
+            def get(self, *args, **kwargs):
+                other.status = ApplicationState.PUBLISHED
+                return super().get(*args, **kwargs)
+
+        with pytest.raises(AttributeError):
+            instance.refresh_from_db(from_queryset=OtherThreadQuerySet(RefreshableModel))
+
+        assert other.status == ApplicationState.NEW
+
     def test_concurrent_refresh_from_db(self):
         instance = RefreshableModel()
         assert instance.status == ApplicationState.NEW

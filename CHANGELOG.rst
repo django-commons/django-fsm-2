@@ -11,6 +11,9 @@ Unreleased
   method does not accept it and raises ``TypeError``; use ``functools.wraps``
 - Fix ``FSMModelMixin.refresh_from_db`` leaving protected fields unprotected when the refresh
   raises, e.g. ``DoesNotExist`` after the row was deleted
+- Fix ``FSMModelMixin.refresh_from_db`` turning off the protection of every instance of the
+  model while it runs. Another thread could assign a protected field directly, or get
+  ``AttributeError`` when two refreshes overlapped (#172)
 - Fix FSM fields connecting a new ``class_prepared`` receiver every time they are added to a
   model class. Migrations re-render model classes from the migration state after each
   operation, so receivers piled up and every ``class_prepared`` called all of them, making
