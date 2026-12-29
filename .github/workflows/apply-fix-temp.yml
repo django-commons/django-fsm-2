@@ -1,0 +1,25 @@
+name: apply-fix-temp
+
+on: push
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/fix/fsm-full-clean-protected'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: |
+          echo 'ZGlmZiAtLWdpdCBhL2RqYW5nb19mc20vX19pbml0X18ucHkgYi9kamFuZ29fZnNtL19faW5pdF9fLnB5CmluZGV4IDc4ZGE1YzUuLjRlODNjOGIgMTAwNjQ0Ci0tLSBhL2RqYW5nb19mc20vX19pbml0X18ucHkKKysrIGIvZGphbmdvX2ZzbS9fX2luaXRfXy5weQpAQCAtMzMwLDcgKzMzMCw5IEBAIGNsYXNzIEZTTUZpZWxkRGVzY3JpcHRvcjoKIAogICAgIGRlZiBfX3NldF9fKHNlbGYsIGluc3RhbmNlOiBfRlNNTW9kZWwsIHZhbHVlOiBfU3RhdGVWYWx1ZSkgLT4gTm9uZToKICAgICAgICAgaWYgc2VsZi5maWVsZC5wcm90ZWN0ZWQgYW5kIHNlbGYuZmllbGQubmFtZSBpbiBpbnN0YW5jZS5fX2RpY3RfXzoKLSAgICAgICAgICAgIHJhaXNlIEF0dHJpYnV0ZUVycm9yKGYiRGlyZWN0IHtzZWxmLmZpZWxkLm5hbWV9IG1vZGlmaWNhdGlvbiBpcyBub3QgYWxsb3dlZCIpCisgICAgICAgICAgICBpZiBpbnN0YW5jZS5fX2RpY3RfX1tzZWxmLmZpZWxkLm5hbWVdICE9IHZhbHVlOgorICAgICAgICAgICAgICAgIHJhaXNlIEF0dHJpYnV0ZUVycm9yKGYiRGlyZWN0IHtzZWxmLmZpZWxkLm5hbWV9IG1vZGlmaWNhdGlvbiBpcyBub3QgYWxsb3dlZCIpCisgICAgICAgICAgICByZXR1cm4KIAogICAgICAgICAjIFVwZGF0ZSBzdGF0ZQogICAgICAgICBzZWxmLmZpZWxkLnNldF9wcm94eShpbnN0YW5jZSwgdmFsdWUpCmRpZmYgLS1naXQgYS90ZXN0cy90ZXN0YXBwL3Rlc3RzL3Rlc3RfcHJvdGVjdGVkX2ZpZWxkLnB5IGIvdGVzdHMvdGVzdGFwcC90ZXN0cy90ZXN0X3Byb3RlY3RlZF9maWVsZC5weQppbmRleCA1NTU4OTA5Li4yYTRmZjk1IDEwMDY0NAotLS0gYS90ZXN0cy90ZXN0YXBwL3Rlc3RzL3Rlc3RfcHJvdGVjdGVkX2ZpZWxkLnB5CisrKyBiL3Rlc3RzL3Rlc3RhcHAvdGVzdHMvdGVzdF9wcm90ZWN0ZWRfZmllbGQucHkKQEAgLTM1LDYgKzM1LDExIEBAIGNsYXNzIFRlc3REaXJlY3RBY2Nlc3NNb2RlbHMoVGVzdENhc2UpOgogICAgICAgICBhc3NlcnQgaW5zdGFuY2Uuc3RhdHVzMSA9PSBBcHBsaWNhdGlvblN0YXRlLk5FVwogICAgICAgICBhc3NlcnQgaW5zdGFuY2Uuc3RhdHVzMiA9PSBBcHBsaWNhdGlvblN0YXRlLk5FVwogCisgICAgZGVmIHRlc3RfZnVsbF9jbGVhbihzZWxmKToKKyAgICAgICAgaW5zdGFuY2UgPSBQcm90ZWN0ZWRBY2Nlc3NNb2RlbC5vYmplY3RzLmNyZWF0ZSgpCisgICAgICAgIGluc3RhbmNlLmZ1bGxfY2xlYW4oKQorICAgICAgICBhc3NlcnQgaW5zdGFuY2Uuc3RhdHVzID09IEFwcGxpY2F0aW9uU3RhdGUuTkVXCisKICAgICBkZWYgdGVzdF9ub19kaXJlY3RfYWNjZXNzKHNlbGYpOgogICAgICAgICBpbnN0YW5jZSA9IFByb3RlY3RlZEFjY2Vzc01vZGVsKCkKICAgICAgICAgYXNzZXJ0IGluc3RhbmNlLnN0YXR1cyA9PSBBcHBsaWNhdGlvblN0YXRlLk5FVwo=' | base64 -d | git apply
+      - name: Commit patch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Allow unchanged assignment to protected FSM fields during full_clean"
+            git push
+          fi
