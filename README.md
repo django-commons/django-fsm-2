@@ -642,6 +642,9 @@ Behavior details:
   `custom["form"]` on the transition.
 - On submit, `cleaned_data` is passed to the transition method as keyword
   arguments and the object is saved.
+- For a `FileField`, the transition receives the uploaded file under the field's
+  name. The default and Unfold templates set `enctype="multipart/form-data"`
+  when the form needs it. Include this encoding in custom templates that accept files.
 - `RenameForm` receives the current instance automatically.
 - You can override the transition form template by setting
   `fsm_transition_form_template` on your `ModelAdmin` (or override globally `templates/django_fsm/fsm_admin_transition_form.html`).

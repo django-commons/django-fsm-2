@@ -401,11 +401,12 @@ class FSMAdminMixin(_ModelAdmin):
             return http.HttpResponseBadRequest(f"No form configuration found for {transition_name}")
 
         data = request.POST if request.method == "POST" else None
+        files = request.FILES if request.method == "POST" else None
         transition_form: Form | ModelForm[fsm._FSMModel]
         if issubclass(form_class, ModelForm):
-            transition_form = form_class(data=data, instance=obj)
+            transition_form = form_class(data=data, files=files, instance=obj)
         else:
-            transition_form = form_class(data=data)
+            transition_form = form_class(data=data, files=files)
 
         if request.method == "POST" and transition_form.is_valid():  # noqa: SIM102
             if self._apply_fsm_transition(

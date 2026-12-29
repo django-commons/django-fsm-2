@@ -7,12 +7,14 @@ from unittest import mock
 from unittest.mock import patch
 
 import pytest
+from django import forms
 from django.contrib import admin
 from django.contrib import messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponse
 from django.http import HttpResponseBadRequest
 from django.http import HttpResponseRedirect
@@ -1077,6 +1079,62 @@ class NoFsmLogModelFormTransitionViewTestCase(ModelFormTransitionViewTestCase):
     """
 
     fsm_log_enabled = False
+
+
+class UploadForm(forms.Form):
+    attachment = forms.FileField()
+
+
+class UploadModelForm(forms.ModelForm[AdminBlogPost]):
+    attachment = forms.FileField()
+
+    class Meta:
+        model = AdminBlogPost
+        fields = ["title"]
+
+
+class TransitionUploadTestCase(BaseAdminTestCase):
+    def assert_multipart_encoding(self) -> None:
+        request = RequestFactory().get("/")
+        request.user = self.user
+        with mock.patch.dict(self.model_admin.fsm_forms, complex_transition=UploadForm):
+            response = self.model_admin.fsm_transition_view(
+                request, str(self.blog_post.pk), "complex_transition"
+            )
+        self.assertContains(response, 'enctype="multipart/form-data"')
+
+        response = self.model_admin.fsm_transition_view(
+            request, str(self.blog_post.pk), "complex_transition"
+        )
+        self.assertNotContains(response, 'enctype="multipart/form-data"')
+
+    def test_unfold_multipart_encoding(self) -> None:
+        self.assert_multipart_encoding()
+
+    @modify_settings(INSTALLED_APPS={"remove": ["unfold", "django_fsm.contrib.unfold"]})
+    def test_admin_multipart_encoding(self) -> None:
+        self.assert_multipart_encoding()
+
+    def test_uploaded_file_reaches_transition(self) -> None:
+        for form in (UploadForm, UploadModelForm):
+            with (
+                self.subTest(form=form),
+                mock.patch.dict(self.model_admin.fsm_forms, complex_transition=form),
+                mock.patch.object(self.model_admin, "_apply_fsm_transition") as apply,
+            ):
+                request = self.make_request(
+                    data={
+                        "title": "New title",
+                        "attachment": SimpleUploadedFile("note.txt", b"Review notes"),
+                    }
+                )
+                response = self.model_admin.fsm_transition_view(
+                    request, str(self.blog_post.pk), "complex_transition"
+                )
+                assert response.status_code == HTTPStatus.FOUND
+                upload = apply.call_args.kwargs["kwargs"]["attachment"]
+                assert upload.name == "note.txt"
+                assert upload.read() == b"Review notes"
 
 
 class MultiDecoratedAdmin(FSMAdminMixin, admin.ModelAdmin[MultiDecoratedModel]):

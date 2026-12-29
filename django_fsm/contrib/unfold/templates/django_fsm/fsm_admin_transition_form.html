@@ -15,7 +15,7 @@
 {% block content %}
 <h1>{{ transition.custom.short_description|default:transition.name }}</h1>
 
-<form method="post">
+<form method="post"{% if transition_form.is_multipart %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
     {{ transition_form.as_div }}
     <div id="submit-row" class="relative lg:sticky lg:bottom-0 z-40">
