@@ -22,6 +22,9 @@ Unreleased
   and that calling a transition method directly never checks permissions
 - Fix ``FSMKeyField`` raising ``KeyError`` instead of loading the value when the state
   field is deferred (e.g. via ``.only()``/``.defer()``)
+- Fix ``full_clean()`` failing with ``AttributeError`` on models with protected FSM fields:
+  re-assigning the current equal value (as ``clean_fields()`` does) is now a no-op instead of
+  raising; assigning a different value (or a ``bool`` for an ``int`` state) still raises
 
 
 django-fsm-2 4.3.0 2026-10-28
