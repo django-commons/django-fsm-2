@@ -575,11 +575,12 @@ class FSMModelMixin(_FSMModel):
     @override
     def refresh_from_db(self, *args: typing.Any, **kwargs: typing.Any) -> None:
         # Mark only this instance: all instances, in all threads, share the fields.
+        refreshing = getattr(self, "_fsm_refreshing", False)
         self._fsm_refreshing = True
         try:
             super().refresh_from_db(*args, **kwargs)
         finally:
-            self._fsm_refreshing = False
+            self._fsm_refreshing = refreshing
 
 
 class ConcurrentTransitionMixin(FSMModelMixin):

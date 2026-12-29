@@ -72,6 +72,19 @@ class TestDirectAccessModels(TestCase):
 
         assert other.status == ApplicationState.NEW
 
+    def test_nested_refresh_from_db(self):
+        instance = RefreshableModel.objects.create()
+
+        class RefreshingQuerySet(models.QuerySet[RefreshableModel]):
+            def get(self, *args, **kwargs):
+                instance.refresh_from_db()
+                return super().get(*args, **kwargs)
+
+        instance.refresh_from_db(from_queryset=RefreshingQuerySet(RefreshableModel))
+
+        with pytest.raises(AttributeError):
+            instance.status = ApplicationState.PUBLISHED
+
     def test_concurrent_refresh_from_db(self):
         instance = RefreshableModel()
         assert instance.status == ApplicationState.NEW
