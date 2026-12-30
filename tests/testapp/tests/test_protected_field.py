@@ -35,6 +35,11 @@ class TestDirectAccessModels(TestCase):
         assert instance.status1 == ApplicationState.NEW
         assert instance.status2 == ApplicationState.NEW
 
+    def test_full_clean(self):
+        instance = ProtectedAccessModel.objects.create()
+        instance.full_clean()
+        assert instance.status == ApplicationState.NEW
+
     def test_no_direct_access(self):
         instance = ProtectedAccessModel()
         assert instance.status == ApplicationState.NEW
