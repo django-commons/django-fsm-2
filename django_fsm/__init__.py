@@ -329,7 +329,11 @@ class FSMFieldDescriptor:
         return self.field.get_state(instance)
 
     def __set__(self, instance: _FSMModel, value: _StateValue) -> None:
-        if self.field.protected and self.field.name in instance.__dict__:
+        if (
+            self.field.protected
+            and self.field.name in instance.__dict__
+            and not getattr(instance, "_fsm_refreshing", False)
+        ):
             raise AttributeError(f"Direct {self.field.name} modification is not allowed")
 
         # Update state
@@ -568,25 +572,15 @@ class FSMModelMixin(_FSMModel):
     Mixin that allows refresh_from_db for models with fsm protected fields
     """
 
-    def _get_protected_fsm_fields(self) -> set[str]:
-        def is_fsm_and_protected(f: object) -> bool:
-            return isinstance(f, FSMFieldMixin) and f.protected
-
-        protected_fields = filter(is_fsm_and_protected, self._meta.concrete_fields)
-        return {f.attname for f in protected_fields}
-
     @override
     def refresh_from_db(self, *args: typing.Any, **kwargs: typing.Any) -> None:
-        protected_fields = self._get_protected_fsm_fields()
-
-        for f in protected_fields:
-            setattr(self._meta.get_field(f), "protected", False)
-
+        # Mark only this instance: all instances, in all threads, share the fields.
+        refreshing = getattr(self, "_fsm_refreshing", False)
+        self._fsm_refreshing = True
         try:
             super().refresh_from_db(*args, **kwargs)
         finally:
-            for f in protected_fields:
-                setattr(self._meta.get_field(f), "protected", True)
+            self._fsm_refreshing = refreshing
 
 
 class ConcurrentTransitionMixin(FSMModelMixin):
