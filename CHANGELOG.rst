@@ -4,6 +4,8 @@ Changelog
 Unreleased
 ~~~~~~~~~~
 
+- Pass uploaded files to admin transition forms and use multipart encoding in
+  the default and Unfold templates when the form requires it
 - Fix ``FSMAdminMixin`` running a transition body twice when it raised ``TypeError`` (and
   dropping ``by`` on the retry): ``by=request.user`` is now passed only when the transition
   accepts ``by`` or ``**kwargs``. **Behavior change:** a decorator that wraps a transition

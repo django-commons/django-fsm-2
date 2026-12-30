@@ -17,7 +17,7 @@
 
 {% if transition.help_text %}<p>{{ transition.help_text }}</p>{% endif %}
 
-<form method="post">
+<form method="post"{% if transition_form.is_multipart %} enctype="multipart/form-data"{% endif %}>
     {% csrf_token %}
     {{ transition_form.as_div }}
     <input type="submit" value="{% translate 'Apply' %}">
