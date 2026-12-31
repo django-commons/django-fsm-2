@@ -330,6 +330,8 @@ class FSMFieldDescriptor:
 
     def __set__(self, instance: _FSMModel, value: _StateValue) -> None:
         if self.field.protected and self.field.attname in instance.__dict__:
+            if isinstance(self.field, FSMKeyField):
+                value = self.field.to_python(value)
             if instance.__dict__[self.field.attname] != value:
                 raise AttributeError(f"Direct {self.field.name} modification is not allowed")
             return
