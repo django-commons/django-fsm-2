@@ -52,6 +52,18 @@ class FSMKeyModel(FSMKeyModelAbstract):
     objects: models.Manager[FSMKeyModel] = models.Manager()
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("attribute", ["state", "state_id"])
+def test_protected_key_field_rejects_direct_changes(attribute):
+    instance = FSMKeyModel()
+    setattr(instance, attribute, "_NEW_")
+
+    with pytest.raises(AttributeError, match="Direct state modification is not allowed"):
+        setattr(instance, attribute, "_PUBLISHED_")
+
+    assert instance.state == "_NEW_"
+
+
 class FSMKeyFieldTestCase(TestCase):
     model: FSMKeyModelAbstract
 

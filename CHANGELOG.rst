@@ -4,6 +4,7 @@ Changelog
 Unreleased
 ~~~~~~~~~~
 
+- Prevent direct changes to a protected ``FSMKeyField`` through the field or its ID
 - Pass uploaded files to admin transition forms and use multipart encoding in
   the default and Unfold templates when the form requires it
 - Fix ``FSMAdminMixin`` running a transition body twice when it raised ``TypeError`` (and
